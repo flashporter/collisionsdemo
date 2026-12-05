@@ -1,0 +1,13 @@
+# CollisionsDemo smoke test. The lower screen shows the game's six buttons as touch buttons.
+# start ("click to start"): A
+10 btn A down
+14 btn A up
+# Collide Groups: A
+150 btn A down
+154 btn A up
+# Flixel Rider: Y
+300 btn Y down
+304 btn Y up
+# Crate Storm again by touching the first panel button (top left of the panel)
+450 touch 80 60
+454 touch up

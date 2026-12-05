@@ -1,0 +1,22 @@
+{"frame": "#a9bbd8",
+ "icon": [
+  {"fill": ["#16212e", "#2b4058"]},
+  {"pic": "original/assets/elevator.png", "crop": [0, 0, 50, 12], "at": [24, 43]},
+  {"pic": "original/assets/flixelLogo.png", "crop": [0, 0, 26, 46], "at": [24, 16], "size": [26, 46]},
+  {"pic": "original/assets/crate.png", "crop": [0, 0, 10, 10], "at": [6, 8]},
+  {"pic": "original/assets/crate.png", "crop": [10, 0, 10, 10], "at": [42, 20]}
+ ],
+ "banner": [
+  {"fill": ["#16212e", "#2b4058"]},
+  {"pic": "original/assets/elevator.png", "at": [128, 112]},
+  {"pic": "original/assets/crate.png", "crop": [0, 0, 10, 10], "at": [24, 26], "scale": 2, "rotate": 12},
+  {"pic": "original/assets/crate.png", "crop": [0, 0, 10, 10], "at": [50, 92], "scale": 2, "rotate": 0},
+  {"pic": "original/assets/crate.png", "crop": [10, 0, 10, 10], "at": [30, 62], "scale": 2, "rotate": -20},
+  {"pic": "original/assets/crate.png", "crop": [10, 0, 10, 10], "at": [230, 24], "scale": 2, "rotate": 15},
+  {"pic": "original/assets/crate.png", "crop": [10, 0, 10, 10], "at": [206, 92], "scale": 2, "rotate": 0},
+  {"pic": "original/assets/crate.png", "crop": [0, 0, 10, 10], "at": [228, 60], "scale": 2, "rotate": 30},
+  {"pic": "original/assets/crate.png", "crop": [10, 0, 10, 10], "at": [76, 14], "scale": 2, "rotate": 40},
+  {"pic": "original/assets/crate.png", "crop": [0, 0, 10, 10], "at": [182, 16], "scale": 2, "rotate": -10},
+  {"pic": "original/assets/flixelLogo.png", "at": [128, 82]},
+  {"text": "Collisions", "at": [128, 34], "scale": 3, "color": "#ffffff", "outline": "#101018"}
+ ]}

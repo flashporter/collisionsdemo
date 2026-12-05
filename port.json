@@ -1,0 +1,21 @@
+{
+  "_about": "Settings read by FlashPorter's tools/port.py (docs/PORTING_GUIDE.md); \"translated\": how the game is translated, \"3ds\": what belongs to that console.",
+  "name": "collisionsdemo",
+  "title": "Collisions Demo",
+  "description": "Flixel groups and FlxG.collide demo: crate storm",
+  "author": "TestSubject06 / FlashPorter",
+  "original_repo": "TestSubject06/CollisionsDemo",
+  "asset_root": "original",
+  "3ds": {
+    "keys": [
+      ["A", 65536, "MenuState", null],
+      ["TOUCH", 65536, "MenuState", null],
+      ["X", 65536, "PlayState", "Crate Storm"],
+      ["Y", 65536, "PlayState", "Flixel Rider"],
+      ["L", 65536, "PlayState", "Blue Group"],
+      ["R", 65536, "PlayState", "Red Group"],
+      ["A", 65536, "PlayState", "Collide Groups"],
+      ["SELECT", 65536, "PlayState", "Quit"]
+    ]
+  }
+}
