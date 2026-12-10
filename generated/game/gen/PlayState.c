@@ -50,7 +50,7 @@ void PlayState_create(PlayState *self)
 	FlxG_set_framerate(60);
 	FlxG_set_flashFramerate(60);
 	/* Let's setup our elevator, for some wonderful crate bashing goodness */
-	AS3_STORE_WB(FlxSprite *, self->elevator, FlxSprite_new(((((Number)FlxG_width / 2)) - 100), 250, PlayState_elevatorPNG));
+	AS3_STORE_FIELD(FlxSprite *, self, self->elevator, FlxSprite_new(((((Number)FlxG_width / 2)) - 100), 250, PlayState_elevatorPNG));
 	/* Make it able to collide, and make sure it's not tossed around */
 	FlxObject_set_solid((FlxObject *)self->elevator, (AS3_NN(FlxSprite *, self->elevator)->immovable = true));
 	/* And add it to the state */
@@ -59,9 +59,9 @@ void PlayState_create(PlayState *self)
 	/* kind of scene, but for this demo I wanted to use regular sprites */
 	/* (See ParticlesDemo for an example of an emitter with colliding particles) */
 	/* We'll need a group to place everything in - this helps a lot with collisions */
-	AS3_STORE_WB(FlxGroup *, self->crateStormGroup, FlxGroup_new(0));
+	AS3_STORE_FIELD(FlxGroup *, self, self->crateStormGroup, FlxGroup_new(0));
 	for (i = 0; i < self->numCrates; i++) {
-		AS3_STORE_WB(FlxSprite *, self->crate, (_t1 = (((FlxG_random() * 200)) + 100), FlxSprite_new(_t1, 20, NULL)));
+		AS3_STORE_FIELD(FlxSprite *, self, self->crate, (_t1 = (((FlxG_random() * 200)) + 100), FlxSprite_new(_t1, 20, NULL)));
 		FlxSprite_loadRotatedGraphic((FlxSprite *)self->crate, PlayState_cratePNG, 16, 0, false, false);
 		/* This loads in a graphic, and 'bakes' some rotations in so we don't waste resources computing real rotations later */
 		AS3_NN(FlxSprite *, self->crate)->angularVelocity = ((FlxG_random() * 50) - 150);
@@ -80,9 +80,9 @@ void PlayState_create(PlayState *self)
 	}
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)self->crateStormGroup);
 	/* And another group, this time - Red crates */
-	AS3_STORE_WB(FlxGroup *, self->crateStormGroup2, FlxGroup_new(0));
+	AS3_STORE_FIELD(FlxGroup *, self, self->crateStormGroup2, FlxGroup_new(0));
 	for (i = 0; i < self->numCrates; i++) {
-		AS3_STORE_WB(FlxSprite *, self->crate, (_t2 = (((FlxG_random() * 200)) + 100), FlxSprite_new(_t2, 20, NULL)));
+		AS3_STORE_FIELD(FlxSprite *, self, self->crate, (_t2 = (((FlxG_random() * 200)) + 100), FlxSprite_new(_t2, 20, NULL)));
 		FlxSprite_loadRotatedGraphic((FlxSprite *)self->crate, PlayState_cratePNG, 16, 1, false, false);
 		AS3_NN(FlxSprite *, self->crate)->angularVelocity = ((FlxG_random() * 50) - 150);
 		AS3_NN(FlxPoint *, AS3_NN(FlxSprite *, self->crate)->acceleration)->y = 300;
@@ -96,31 +96,31 @@ void PlayState_create(PlayState *self)
 	/* Now what we're going to do here is add both of those groups to a new containter group */
 	/* This is useful if you had something like, coins, enemies, special tiles, etc.. that would all need */
 	/* to check for overlaps with something like a player. */
-	AS3_STORE_WB(FlxGroup *, self->crateStormMegaGroup, FlxGroup_new(0));
+	AS3_STORE_FIELD(FlxGroup *, self, self->crateStormMegaGroup, FlxGroup_new(0));
 	FlxGroup_add((FlxGroup *)self->crateStormMegaGroup, (FlxBasic *)self->crateStormGroup);
 	FlxGroup_add((FlxGroup *)self->crateStormMegaGroup, (FlxBasic *)self->crateStormGroup2);
 	/* Cute little flixel logo that will ride the elevator */
-	AS3_STORE_WB(FlxSprite *, self->flixelRider, FlxSprite_new(((((Number)FlxG_width / 2)) - 13), 0, PlayState_flixelRiderPNG));
+	AS3_STORE_FIELD(FlxSprite *, self, self->flixelRider, FlxSprite_new(((((Number)FlxG_width / 2)) - 13), 0, PlayState_flixelRiderPNG));
 	FlxObject_set_solid((FlxObject *)self->flixelRider, (AS3_NN(FlxSprite *, self->flixelRider)->visible = (AS3_NN(FlxSprite *, self->flixelRider)->exists = false)));
 	/* But we don't want him on screen just yet... */
 	AS3_NN(FlxPoint *, AS3_NN(FlxSprite *, self->flixelRider)->acceleration)->y = 800;
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)self->flixelRider);
 	/* This is for the text at the top of the screen */
-	AS3_STORE_WB(FlxText *, self->topText, FlxText_new(0, 2, FlxG_width, "Welcome", true));
+	AS3_STORE_FIELD(FlxText *, self, self->topText, FlxText_new(0, 2, FlxG_width, "Welcome", true));
 	FlxText_set_alignment(self->topText, "center");
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)self->topText);
 	/* Lets make a bunch of buttons! YEAH!!! */
-	AS3_STORE_WB(FlxButton *, self->crateStorm, FlxButton_new(2, (Number)(((int64_t)FlxG_height - 22)), "Crate Storm", any_fn(self, (void *)PlayState_onCrateStorm)));
+	AS3_STORE_FIELD(FlxButton *, self, self->crateStorm, FlxButton_new(2, (Number)(((int64_t)FlxG_height - 22)), "Crate Storm", any_fn(self, (void *)PlayState_onCrateStorm)));
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)self->crateStorm);
-	AS3_STORE_WB(FlxButton *, self->flxRiderButton, FlxButton_new(82, (Number)(((int64_t)FlxG_height - 22)), "Flixel Rider", any_fn(self, (void *)PlayState_onFlixelRider)));
+	AS3_STORE_FIELD(FlxButton *, self, self->flxRiderButton, FlxButton_new(82, (Number)(((int64_t)FlxG_height - 22)), "Flixel Rider", any_fn(self, (void *)PlayState_onFlixelRider)));
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)self->flxRiderButton);
-	AS3_STORE_WB(FlxButton *, self->crateStormG1, FlxButton_new(162, (Number)(((int64_t)FlxG_height - 22)), "Blue Group", any_fn(self, (void *)PlayState_onBlue)));
+	AS3_STORE_FIELD(FlxButton *, self, self->crateStormG1, FlxButton_new(162, (Number)(((int64_t)FlxG_height - 22)), "Blue Group", any_fn(self, (void *)PlayState_onBlue)));
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)self->crateStormG1);
-	AS3_STORE_WB(FlxButton *, self->crateStormG2, FlxButton_new(242, (Number)(((int64_t)FlxG_height - 22)), "Red Group", any_fn(self, (void *)PlayState_onRed)));
+	AS3_STORE_FIELD(FlxButton *, self, self->crateStormG2, FlxButton_new(242, (Number)(((int64_t)FlxG_height - 22)), "Red Group", any_fn(self, (void *)PlayState_onRed)));
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)self->crateStormG2);
-	AS3_STORE_WB(FlxButton *, self->groupCollision, FlxButton_new(202, (Number)(((int64_t)FlxG_height - 42)), "Collide Groups", any_fn(self, (void *)PlayState_onCollideGroups)));
+	AS3_STORE_FIELD(FlxButton *, self, self->groupCollision, FlxButton_new(202, (Number)(((int64_t)FlxG_height - 42)), "Collide Groups", any_fn(self, (void *)PlayState_onCollideGroups)));
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)self->groupCollision);
-	AS3_STORE_WB(FlxButton *, self->quitButton, FlxButton_new(320, (Number)(((int64_t)FlxG_height - 22)), "Quit", any_fn(self, (void *)PlayState_onQuit)));
+	AS3_STORE_FIELD(FlxButton *, self, self->quitButton, FlxButton_new(320, (Number)(((int64_t)FlxG_height - 22)), "Quit", any_fn(self, (void *)PlayState_onQuit)));
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)self->quitButton);
 	/* And lets get the flixel cursor visible again */
 	Mouse_show((Mouse *)FlxG_mouse, NULL, 1, 0, 0);
