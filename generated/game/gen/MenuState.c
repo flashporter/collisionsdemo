@@ -33,6 +33,8 @@ void MenuState_ctor(MenuState *self)
 void MenuState_create(MenuState *self)
 {
 	FlxText *t = NULL;
+	Number _t1;
+	Number _t2;
 	AS3_SELF(self);
 	/* For the purposes of the demo we'll have the framerate ultra low */
 	/* so that we don't eat processor power away from any other SWF's on the page. */
@@ -42,7 +44,7 @@ void MenuState_create(MenuState *self)
 	FlxText_set_size(t, 32);
 	FlxText_set_alignment(t, "center");
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)t);
-	t = FlxText_new((((Number)FlxG_width / 2) - 100), (Number)(((int64_t)FlxG_height - 30)), 200, "press A to test", true);
+	t = (_t1 = (((Number)FlxG_width / 2) - 100), _t2 = (Number)(((int64_t)FlxG_height - 30)), FlxText_new(_t1, _t2, 200, NativeText_lang("MenuState.create#3", "click to test"), true));
 	FlxText_set_size(t, 16);
 	FlxText_set_alignment(t, "center");
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)t);
