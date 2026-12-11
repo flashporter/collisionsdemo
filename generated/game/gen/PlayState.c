@@ -154,7 +154,7 @@ void PlayState_update(PlayState *self)
 	for (_l1 = AS3_NN(FlxGroup *, self->crateStormGroup)->members, _i1 = 0; _l1 != NULL && _i1 < _l1->length; _i1++) {
 		if (!list_has_item(_l1, _i1))
 			continue;
-		a = ((FlxSprite *)List_getObj(_l1, _i1));
+		a = AS3_ITEM_TO(FlxSprite *, List_get(_l1, _i1), List_getObj(_l1, _i1), &FlxSprite_class);
 		if (AS3_NN(FlxSprite *, a)->x < (-10)) {
 			AS3_NN(FlxSprite *, a)->x = 400;
 		}
@@ -168,7 +168,7 @@ void PlayState_update(PlayState *self)
 	for (_l2 = AS3_NN(FlxGroup *, self->crateStormGroup2)->members, _i2 = 0; _l2 != NULL && _i2 < _l2->length; _i2++) {
 		if (!list_has_item(_l2, _i2))
 			continue;
-		a = ((FlxSprite *)List_getObj(_l2, _i2));
+		a = AS3_ITEM_TO(FlxSprite *, List_get(_l2, _i2), List_getObj(_l2, _i2), &FlxSprite_class);
 		if (AS3_NN(FlxSprite *, a)->x > 400) {
 			AS3_NN(FlxSprite *, a)->x = (-10);
 		}
@@ -259,7 +259,7 @@ void PlayState_onBlue(PlayState *self)
 	for (_l1 = AS3_NN(FlxGroup *, self->crateStormGroup)->members, _i1 = 0; _l1 != NULL && _i1 < _l1->length; _i1++) {
 		if (!list_has_item(_l1, _i1))
 			continue;
-		a = ((FlxSprite *)List_getObj(_l1, _i1));
+		a = AS3_ITEM_TO(FlxSprite *, List_get(_l1, _i1), List_getObj(_l1, _i1), &FlxSprite_class);
 		FlxObject_set_solid((FlxObject *)a, !(FlxObject_get_solid((FlxObject *)a)));
 		/* Run through and make them not collide - I'm not sure if this is neccesary */
 	}
@@ -289,7 +289,7 @@ void PlayState_onRed(PlayState *self)
 	for (_l1 = AS3_NN(FlxGroup *, self->crateStormGroup2)->members, _i1 = 0; _l1 != NULL && _i1 < _l1->length; _i1++) {
 		if (!list_has_item(_l1, _i1))
 			continue;
-		a = ((FlxSprite *)List_getObj(_l1, _i1));
+		a = AS3_ITEM_TO(FlxSprite *, List_get(_l1, _i1), List_getObj(_l1, _i1), &FlxSprite_class);
 		FlxObject_set_solid((FlxObject *)a, !(FlxObject_get_solid((FlxObject *)a)));
 	}
 	if (self->blueGroup && self->redGroup) {
