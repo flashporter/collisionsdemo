@@ -14,14 +14,34 @@ static const GameVT PlayState_gvt = {
 	.FlxBasic_kill = (void *)FlxGroup_kill,
 	.FlxState_create = (void *)PlayState_create,
 };
+static const As3GcRef PlayState_gcRefs[] = {
+	{(uint16_t)offsetof(PlayState, cameras), 0},
+	{(uint16_t)offsetof(PlayState, members), 0},
+	{(uint16_t)offsetof(PlayState, _sortIndex), 0},
+	{(uint16_t)offsetof(PlayState, topText), 0},
+	{(uint16_t)offsetof(PlayState, elevator), 0},
+	{(uint16_t)offsetof(PlayState, crate), 0},
+	{(uint16_t)offsetof(PlayState, crateStormGroup), 0},
+	{(uint16_t)offsetof(PlayState, crateStormGroup2), 0},
+	{(uint16_t)offsetof(PlayState, crateStormMegaGroup), 0},
+	{(uint16_t)offsetof(PlayState, flixelRider), 0},
+	{(uint16_t)offsetof(PlayState, crateStorm), 0},
+	{(uint16_t)offsetof(PlayState, crateStormG1), 0},
+	{(uint16_t)offsetof(PlayState, crateStormG2), 0},
+	{(uint16_t)offsetof(PlayState, quitButton), 0},
+	{(uint16_t)offsetof(PlayState, flxRiderButton), 0},
+	{(uint16_t)offsetof(PlayState, groupCollision), 0},
+};
 const As3Class PlayState_class = {
 	"PlayState", &FlxState_class, (void *(*)(void))PlayState_new,
 	.gvt = &PlayState_gvt,
+	.gcRefs = PlayState_gcRefs,
+	.gcRefCount = 16,
 };
 
 PlayState *PlayState_new(void)
 {
-	PlayState *self = as3_alloc_obj(sizeof *self);
+	PlayState *self = as3_alloc_class_obj(sizeof *self);
 	self->klass = &PlayState_class;
 	self->length = NAN;
 	self->numCrates = 100;
