@@ -21,6 +21,7 @@ static const GameVT CollisionDemo_gvt = {
 	.DisplayObject_contentCacheKey = (void *)Sprite_contentCacheKey,
 	.DisplayObject_pixelContent = (void *)Sprite_pixelContent,
 	.DisplayObject_contentRecordable = (void *)Sprite_contentRecordable,
+	.DisplayObject_drawContent = (void *)Sprite_drawContent,
 	.EventDispatcher_holdsMethodsWeakly = (void *)EventDispatcher_holdsMethodsWeakly,
 	.IEventDispatcher_addEventListener = (void *)DisplayObject_addEventListener,
 	.IEventDispatcher_removeEventListener = (void *)DisplayObject_removeEventListener,
@@ -43,7 +44,6 @@ static const As3GcRef CollisionDemo_gcRefs[] = {
 	{(uint16_t)offsetof(CollisionDemo, accessibilityProperties), 1},
 	{(uint16_t)offsetof(CollisionDemo, scale9Grid), 0},
 	{(uint16_t)offsetof(CollisionDemo, _cacheBd), 0},
-	{(uint16_t)offsetof(CollisionDemo, _cacheM), 0},
 	{(uint16_t)offsetof(CollisionDemo, _ct), 0},
 	{(uint16_t)offsetof(CollisionDemo, focusRect), 1},
 	{(uint16_t)offsetof(CollisionDemo, contextMenu), 1},
@@ -67,7 +67,7 @@ const As3Class CollisionDemo_class = {
 	"CollisionDemo", &FlxGame_class, (void *(*)(void))CollisionDemo_new,
 	.gvt = &CollisionDemo_gvt,
 	.gcRefs = CollisionDemo_gcRefs,
-	.gcRefCount = 33,
+	.gcRefCount = 32,
 };
 
 CollisionDemo *CollisionDemo_new(void)
