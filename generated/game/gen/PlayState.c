@@ -63,8 +63,17 @@ void PlayState_ctor(PlayState *self)
 void PlayState_create(PlayState *self)
 {
 	int32_t i = 0;
-	Number _t1;
-	Number _t2;
+	FlxSprite *_t1;
+	bool _t2;
+	Number _t3;
+	FlxSprite *_t4;
+	FlxSprite *_t5;
+	Number _t6;
+	FlxSprite *_t7;
+	FlxSprite *_t8;
+	FlxSprite *_t9;
+	FlxSprite *_t10;
+	bool _t11;
 	AS3_SELF(self);
 	/* Kick the framerate back up */
 	FlxG_set_framerate(60);
@@ -72,7 +81,7 @@ void PlayState_create(PlayState *self)
 	/* Let's setup our elevator, for some wonderful crate bashing goodness */
 	AS3_STORE_FIELD(FlxSprite *, self, self->elevator, FlxSprite_new(((((Number)FlxG_width / 2)) - 100), 250, PlayState_elevatorPNG));
 	/* Make it able to collide, and make sure it's not tossed around */
-	FlxObject_set_solid((FlxObject *)self->elevator, (AS3_NN(FlxSprite *, self->elevator)->immovable = true));
+	_t1 = self->elevator, FlxObject_set_solid((FlxObject *)_t1, (_t2 = (AS3_NN(FlxSprite *, self->elevator)->immovable = true)));
 	/* And add it to the state */
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)self->elevator);
 	/* Now lets get some crates to smash around, normally I would use an emitter for this */
@@ -81,10 +90,10 @@ void PlayState_create(PlayState *self)
 	/* We'll need a group to place everything in - this helps a lot with collisions */
 	AS3_STORE_FIELD(FlxGroup *, self, self->crateStormGroup, FlxGroup_new(0));
 	for (i = 0; i < self->numCrates; i++) {
-		AS3_STORE_FIELD(FlxSprite *, self, self->crate, (_t1 = (((FlxG_random() * 200)) + 100), FlxSprite_new(_t1, 20, NULL)));
+		AS3_STORE_FIELD(FlxSprite *, self, self->crate, (_t3 = (((FlxG_random() * 200)) + 100), FlxSprite_new(_t3, 20, NULL)));
 		FlxSprite_loadRotatedGraphic((FlxSprite *)self->crate, PlayState_cratePNG, 16, 0, false, false);
 		/* This loads in a graphic, and 'bakes' some rotations in so we don't waste resources computing real rotations later */
-		AS3_NN(FlxSprite *, self->crate)->angularVelocity = ((FlxG_random() * 50) - 150);
+		_t4 = self->crate, AS3_NN(FlxSprite *, _t4)->angularVelocity = ((FlxG_random() * 50) - 150);
 		/* Make it spin a tad */
 		AS3_NN(FlxPoint *, AS3_NN(FlxSprite *, self->crate)->acceleration)->y = 300;
 		/* Gravity */
@@ -94,7 +103,7 @@ void PlayState_create(PlayState *self)
 		/* Don't fall at 235986mph */
 		AS3_NN(FlxPoint *, AS3_NN(FlxSprite *, self->crate)->maxVelocity)->x = 200;
 		/* "      fly  "  " */
-		AS3_NN(FlxSprite *, self->crate)->elasticity = FlxG_random();
+		_t5 = self->crate, AS3_NN(FlxSprite *, _t5)->elasticity = FlxG_random();
 		/* Let's make them all bounce a little bit differently */
 		FlxGroup_add((FlxGroup *)self->crateStormGroup, (FlxBasic *)self->crate);
 	}
@@ -102,14 +111,14 @@ void PlayState_create(PlayState *self)
 	/* And another group, this time - Red crates */
 	AS3_STORE_FIELD(FlxGroup *, self, self->crateStormGroup2, FlxGroup_new(0));
 	for (i = 0; i < self->numCrates; i++) {
-		AS3_STORE_FIELD(FlxSprite *, self, self->crate, (_t2 = (((FlxG_random() * 200)) + 100), FlxSprite_new(_t2, 20, NULL)));
+		AS3_STORE_FIELD(FlxSprite *, self, self->crate, (_t6 = (((FlxG_random() * 200)) + 100), FlxSprite_new(_t6, 20, NULL)));
 		FlxSprite_loadRotatedGraphic((FlxSprite *)self->crate, PlayState_cratePNG, 16, 1, false, false);
-		AS3_NN(FlxSprite *, self->crate)->angularVelocity = ((FlxG_random() * 50) - 150);
+		_t7 = self->crate, AS3_NN(FlxSprite *, _t7)->angularVelocity = ((FlxG_random() * 50) - 150);
 		AS3_NN(FlxPoint *, AS3_NN(FlxSprite *, self->crate)->acceleration)->y = 300;
 		AS3_NN(FlxPoint *, AS3_NN(FlxSprite *, self->crate)->acceleration)->x = 50;
 		AS3_NN(FlxPoint *, AS3_NN(FlxSprite *, self->crate)->maxVelocity)->y = 500;
 		AS3_NN(FlxPoint *, AS3_NN(FlxSprite *, self->crate)->maxVelocity)->x = 200;
-		AS3_NN(FlxSprite *, self->crate)->elasticity = FlxG_random();
+		_t8 = self->crate, AS3_NN(FlxSprite *, _t8)->elasticity = FlxG_random();
 		FlxGroup_add((FlxGroup *)self->crateStormGroup2, (FlxBasic *)self->crate);
 	}
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)self->crateStormGroup2);
@@ -121,7 +130,7 @@ void PlayState_create(PlayState *self)
 	FlxGroup_add((FlxGroup *)self->crateStormMegaGroup, (FlxBasic *)self->crateStormGroup2);
 	/* Cute little flixel logo that will ride the elevator */
 	AS3_STORE_FIELD(FlxSprite *, self, self->flixelRider, FlxSprite_new(((((Number)FlxG_width / 2)) - 13), 0, PlayState_flixelRiderPNG));
-	FlxObject_set_solid((FlxObject *)self->flixelRider, (AS3_NN(FlxSprite *, self->flixelRider)->visible = (AS3_NN(FlxSprite *, self->flixelRider)->exists = false)));
+	_t9 = self->flixelRider, FlxObject_set_solid((FlxObject *)_t9, (_t11 = ((_t10 = self->flixelRider, AS3_NN(FlxSprite *, _t10)->visible = (AS3_NN(FlxSprite *, self->flixelRider)->exists = false)))));
 	/* But we don't want him on screen just yet... */
 	AS3_NN(FlxPoint *, AS3_NN(FlxSprite *, self->flixelRider)->acceleration)->y = 800;
 	FlxGroup_add((FlxGroup *)self, (FlxBasic *)self->flixelRider);
@@ -220,19 +229,25 @@ void PlayState_update(PlayState *self)
 /* This calls our friend the Flixel Rider into play */
 void PlayState_onFlixelRider(PlayState *self)
 {
+	FlxGroup *_t1;
+	FlxGroup *_t2;
+	FlxSprite *_t3;
+	FlxSprite *_t4;
+	bool _t5;
+	FlxSprite *_t6;
 	AS3_SELF(self);
 	if (!self->isFlxRiderOn) {
 		self->isFlxRiderOn = true;
 		/* Make the state aware that Flixel Rider is here */
 		self->isCrateStormOn = false;
 		/* Tell the state that the crates are off as of right now */
-		AS3_NN(FlxGroup *, self->crateStormGroup)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup)->exists = false);
+		_t1 = self->crateStormGroup, AS3_NN(FlxGroup *, _t1)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup)->exists = false);
 		/* Turn off the Blue crates */
-		AS3_NN(FlxGroup *, self->crateStormGroup2)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup2)->exists = false);
+		_t2 = self->crateStormGroup2, AS3_NN(FlxGroup *, _t2)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup2)->exists = false);
 		/* Turn off the Red crates */
-		FlxObject_set_solid((FlxObject *)self->flixelRider, (AS3_NN(FlxSprite *, self->flixelRider)->visible = (AS3_NN(FlxSprite *, self->flixelRider)->exists = true)));
+		_t3 = self->flixelRider, FlxObject_set_solid((FlxObject *)_t3, (_t5 = ((_t4 = self->flixelRider, AS3_NN(FlxSprite *, _t4)->visible = (AS3_NN(FlxSprite *, self->flixelRider)->exists = true)))));
 		/* Turn on the Flixel Rider */
-		AS3_NN(FlxSprite *, self->flixelRider)->y = (AS3_NN(FlxPoint *, AS3_NN(FlxSprite *, self->flixelRider)->velocity)->y = 0);
+		_t6 = self->flixelRider, AS3_NN(FlxSprite *, _t6)->y = (AS3_NN(FlxPoint *, AS3_NN(FlxSprite *, self->flixelRider)->velocity)->y = 0);
 		/* Reset him at the top of the screen(Dont be like me and have him appear under the elevator :P) */
 		AS3_NN(FlxButton *, self->crateStormG1)->visible = false;
 		/* Turn off the button for toggling the Blue group */
@@ -248,16 +263,21 @@ void PlayState_onFlixelRider(PlayState *self)
 /* Enable the CRATE STOOOOOORM! */
 void PlayState_onCrateStorm(PlayState *self)
 {
+	FlxGroup *_t1;
+	FlxGroup *_t2;
+	FlxSprite *_t3;
+	FlxSprite *_t4;
+	bool _t5;
 	AS3_SELF(self);
 	self->isCrateStormOn = true;
 	self->isFlxRiderOn = false;
 	if (self->blueGroup) {
-		AS3_NN(FlxGroup *, self->crateStormGroup)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup)->exists = true);
+		_t1 = self->crateStormGroup, AS3_NN(FlxGroup *, _t1)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup)->exists = true);
 	}
 	if (self->redGroup) {
-		AS3_NN(FlxGroup *, self->crateStormGroup2)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup2)->exists = true);
+		_t2 = self->crateStormGroup2, AS3_NN(FlxGroup *, _t2)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup2)->exists = true);
 	}
-	FlxObject_set_solid((FlxObject *)self->flixelRider, (AS3_NN(FlxSprite *, self->flixelRider)->visible = (AS3_NN(FlxSprite *, self->flixelRider)->exists = false)));
+	_t3 = self->flixelRider, FlxObject_set_solid((FlxObject *)_t3, (_t5 = ((_t4 = self->flixelRider, AS3_NN(FlxSprite *, _t4)->visible = (AS3_NN(FlxSprite *, self->flixelRider)->exists = false)))));
 	AS3_NN(FlxButton *, self->crateStormG1)->visible = true;
 	AS3_NN(FlxButton *, self->crateStormG2)->visible = true;
 	if (self->blueGroup && self->redGroup) {
@@ -271,15 +291,16 @@ void PlayState_onCrateStorm(PlayState *self)
 void PlayState_onBlue(PlayState *self)
 {
 	FlxSprite *a = NULL;
-	uint32_t _i1;
-	As3List *_l1;
+	FlxGroup *_t1;
+	uint32_t _i2;
+	As3List *_l2;
 	AS3_SELF(self);
 	self->blueGroup = !self->blueGroup;
-	AS3_NN(FlxGroup *, self->crateStormGroup)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup)->exists = !(AS3_NN(FlxGroup *, self->crateStormGroup)->exists));
-	for (_l1 = AS3_NN(FlxGroup *, self->crateStormGroup)->members, _i1 = 0; _l1 != NULL && _i1 < _l1->length; _i1++) {
-		if (!list_has_item(_l1, _i1))
+	_t1 = self->crateStormGroup, AS3_NN(FlxGroup *, _t1)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup)->exists = !(AS3_NN(FlxGroup *, self->crateStormGroup)->exists));
+	for (_l2 = AS3_NN(FlxGroup *, self->crateStormGroup)->members, _i2 = 0; _l2 != NULL && _i2 < _l2->length; _i2++) {
+		if (!list_has_item(_l2, _i2))
 			continue;
-		a = AS3_ITEM_TO(FlxSprite *, List_get(_l1, _i1), List_getObj(_l1, _i1), &FlxSprite_class);
+		a = AS3_ITEM_TO(FlxSprite *, List_get(_l2, _i2), List_getObj(_l2, _i2), &FlxSprite_class);
 		FlxObject_set_solid((FlxObject *)a, !(FlxObject_get_solid((FlxObject *)a)));
 		/* Run through and make them not collide - I'm not sure if this is neccesary */
 	}
@@ -301,15 +322,16 @@ void PlayState_onBlue(PlayState *self)
 void PlayState_onRed(PlayState *self)
 {
 	FlxSprite *a = NULL;
-	uint32_t _i1;
-	As3List *_l1;
+	FlxGroup *_t1;
+	uint32_t _i2;
+	As3List *_l2;
 	AS3_SELF(self);
 	self->redGroup = !self->redGroup;
-	AS3_NN(FlxGroup *, self->crateStormGroup2)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup2)->exists = !(AS3_NN(FlxGroup *, self->crateStormGroup2)->exists));
-	for (_l1 = AS3_NN(FlxGroup *, self->crateStormGroup2)->members, _i1 = 0; _l1 != NULL && _i1 < _l1->length; _i1++) {
-		if (!list_has_item(_l1, _i1))
+	_t1 = self->crateStormGroup2, AS3_NN(FlxGroup *, _t1)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup2)->exists = !(AS3_NN(FlxGroup *, self->crateStormGroup2)->exists));
+	for (_l2 = AS3_NN(FlxGroup *, self->crateStormGroup2)->members, _i2 = 0; _l2 != NULL && _i2 < _l2->length; _i2++) {
+		if (!list_has_item(_l2, _i2))
 			continue;
-		a = AS3_ITEM_TO(FlxSprite *, List_get(_l1, _i1), List_getObj(_l1, _i1), &FlxSprite_class);
+		a = AS3_ITEM_TO(FlxSprite *, List_get(_l2, _i2), List_getObj(_l2, _i2), &FlxSprite_class);
 		FlxObject_set_solid((FlxObject *)a, !(FlxObject_get_solid((FlxObject *)a)));
 	}
 	if (self->blueGroup && self->redGroup) {
