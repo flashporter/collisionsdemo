@@ -43,6 +43,7 @@ static const As3GcRef CollisionDemo_gcRefs[] = {
 	{(uint16_t)offsetof(CollisionDemo, opaqueBackground), 1},
 	{(uint16_t)offsetof(CollisionDemo, accessibilityProperties), 1},
 	{(uint16_t)offsetof(CollisionDemo, scale9Grid), 0},
+	{(uint16_t)offsetof(CollisionDemo, _clipBd), 0},
 	{(uint16_t)offsetof(CollisionDemo, _cacheBd), 0},
 	{(uint16_t)offsetof(CollisionDemo, _ct), 0},
 	{(uint16_t)offsetof(CollisionDemo, focusRect), 1},
@@ -67,7 +68,7 @@ const As3Class CollisionDemo_class = {
 	"CollisionDemo", &FlxGame_class, (void *(*)(void))CollisionDemo_new,
 	.gvt = &CollisionDemo_gvt,
 	.gcRefs = CollisionDemo_gcRefs,
-	.gcRefCount = 32,
+	.gcRefCount = 33,
 };
 
 CollisionDemo *CollisionDemo_new(void)
