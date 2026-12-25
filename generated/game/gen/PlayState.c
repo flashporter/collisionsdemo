@@ -180,7 +180,7 @@ void PlayState_update(PlayState *self)
 		self->rising = true;
 	}
 	/* Run through the groups, and if a crate is off screen, get it back! */
-	for (_l1 = AS3_NN(FlxGroup *, self->crateStormGroup)->members, _i1 = 0; _l1 != NULL && _i1 < _l1->length; _i1++) {
+	for (_l1 = list_values(AS3_NN(FlxGroup *, self->crateStormGroup)->members), _i1 = 0; _l1 != NULL && _i1 < _l1->length; _i1++) {
 		if (!list_has_item(_l1, _i1))
 			continue;
 		a = AS3_ITEM_TO(FlxSprite *, List_get(_l1, _i1), List_getObj(_l1, _i1), &FlxSprite_class);
@@ -194,7 +194,7 @@ void PlayState_update(PlayState *self)
 			AS3_NN(FlxSprite *, a)->y = (-10);
 		}
 	}
-	for (_l2 = AS3_NN(FlxGroup *, self->crateStormGroup2)->members, _i2 = 0; _l2 != NULL && _i2 < _l2->length; _i2++) {
+	for (_l2 = list_values(AS3_NN(FlxGroup *, self->crateStormGroup2)->members), _i2 = 0; _l2 != NULL && _i2 < _l2->length; _i2++) {
 		if (!list_has_item(_l2, _i2))
 			continue;
 		a = AS3_ITEM_TO(FlxSprite *, List_get(_l2, _i2), List_getObj(_l2, _i2), &FlxSprite_class);
@@ -297,7 +297,7 @@ void PlayState_onBlue(PlayState *self)
 	AS3_SELF(self);
 	self->blueGroup = !self->blueGroup;
 	_t1 = self->crateStormGroup, AS3_NN(FlxGroup *, _t1)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup)->exists = !(AS3_NN(FlxGroup *, self->crateStormGroup)->exists));
-	for (_l2 = AS3_NN(FlxGroup *, self->crateStormGroup)->members, _i2 = 0; _l2 != NULL && _i2 < _l2->length; _i2++) {
+	for (_l2 = list_values(AS3_NN(FlxGroup *, self->crateStormGroup)->members), _i2 = 0; _l2 != NULL && _i2 < _l2->length; _i2++) {
 		if (!list_has_item(_l2, _i2))
 			continue;
 		a = AS3_ITEM_TO(FlxSprite *, List_get(_l2, _i2), List_getObj(_l2, _i2), &FlxSprite_class);
@@ -328,7 +328,7 @@ void PlayState_onRed(PlayState *self)
 	AS3_SELF(self);
 	self->redGroup = !self->redGroup;
 	_t1 = self->crateStormGroup2, AS3_NN(FlxGroup *, _t1)->visible = (AS3_NN(FlxGroup *, self->crateStormGroup2)->exists = !(AS3_NN(FlxGroup *, self->crateStormGroup2)->exists));
-	for (_l2 = AS3_NN(FlxGroup *, self->crateStormGroup2)->members, _i2 = 0; _l2 != NULL && _i2 < _l2->length; _i2++) {
+	for (_l2 = list_values(AS3_NN(FlxGroup *, self->crateStormGroup2)->members), _i2 = 0; _l2 != NULL && _i2 < _l2->length; _i2++) {
 		if (!list_has_item(_l2, _i2))
 			continue;
 		a = AS3_ITEM_TO(FlxSprite *, List_get(_l2, _i2), List_getObj(_l2, _i2), &FlxSprite_class);
