@@ -72,6 +72,7 @@ void Sound_loadEmbedded(Sound *self, const char *embedName)
 
 void Sound_load(Sound *self, URLRequest *stream, SoundLoaderContext *context)
 {
+	const char *file = NULL;
 	AS3_SELF(self);
 	Sound_load_env *_env = as3_alloc_obj(sizeof *_env);
 	_env->up = NULL;
@@ -79,7 +80,8 @@ void Sound_load(Sound *self, URLRequest *stream, SoundLoaderContext *context)
 	_env->self_ = NULL;
 	AS3_STORE_FIELD(const char *, self, self->url, AS3_NN(URLRequest *, stream)->url);
 	/* a missing file: IO_ERROR and no sound (audit EKT-06; the backends keep a silent one) */
-	self->_id = (SoundBackend_exists(AS3_NN(URLRequest *, stream)->url) ? SoundBackend_load(AS3_NN(URLRequest *, stream)->url) : (-1));
+	file = ((URLLoader_inited ? (void)0 : URLLoader_static_init()), URLLoader_gameFile(AS3_NN(URLRequest *, stream)->url));
+	self->_id = (SoundBackend_exists(file) ? SoundBackend_load(file) : (-1));
 	AS3_STORE_WB(Sound *, _env->self_, self);
 	(TimerQueue_inited ? (void)0 : TimerQueue_static_init()), TimerQueue_add(any_fn4(_env, (void *)Sound_fn1, Sound_fn1_thunk, 0), 0, List_new(), false);
 }

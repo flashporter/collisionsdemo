@@ -2,6 +2,7 @@
 #include "../game.h"
 
 static As3DynSite _dx1; /* a dynamic access's site */
+static As3DynSite _dx2; /* a dynamic access's site */
 
 const char *LoaderInfo_gameUrl = "file:///game.swf";
 
@@ -60,8 +61,40 @@ const char *LoaderInfo_gameHost(void)
 	if ((at < 0) || (as3_str_indexOf(AS3_NN(const char *, LoaderInfo_gameUrl), "file:", 0) == 0)) {
 		return "";
 	}
-	return any_coerce_str(dyn_index_n(NULL, dyn_callv_site(&_dx1, NULL, List_get(as3_str_split(AS3_NN(const char *, as3_str_substr(AS3_NN(const char *, LoaderInfo_gameUrl), (Number)(((int64_t)at + 3)), 0x7fffffff)), "/", 0x7fffffff), 0), "split", 1, (Any[]){any_str(":")}), 0));
+	return any_coerce_str(dyn_index_n(&LoaderInfo_class, dyn_callv_site(&_dx1, &LoaderInfo_class, List_get(as3_str_split(AS3_NN(const char *, as3_str_substr(AS3_NN(const char *, LoaderInfo_gameUrl), (Number)(((int64_t)at + 3)), 0x7fffffff)), "/", 0x7fffffff), 0), "split", 1, (Any[]){any_str(":")}), 0));
 	return NULL;
+}
+
+/* the values after the '?' of the game's address, as Flash gives them (a page's FlashVars arrive the same way) */
+Any LoaderInfo_queryOf(const char *address)
+{
+	Any values = ANY_NULL;
+	int32_t at = 0;
+	const char *pair = NULL;
+	int32_t eq = 0;
+	const char *name = NULL;
+	uint32_t _i1;
+	As3List *_l1;
+	Any _t2;
+	const char *_t3;
+	const char *_t4;
+	values = any_obj(Dict_new());
+	at = as3_str_indexOf(AS3_NN(const char *, address), "?", 0);
+	if (at < 0) {
+		return values;
+	}
+	for (_l1 = any_values(dyn_callv_site(&_dx2, &LoaderInfo_class, List_get(as3_str_split(AS3_NN(const char *, as3_str_substr(AS3_NN(const char *, address), (Number)(((int64_t)at + 1)), 0x7fffffff)), "#", 0x7fffffff), 0), "split", 1, (Any[]){any_str("&")})), _i1 = 0; _l1 != NULL && _i1 < _l1->length; _i1++) {
+		if (!list_has_item(_l1, _i1))
+			continue;
+		pair = any_coerce_str(List_get(_l1, _i1));
+		eq = as3_str_indexOf(AS3_NN(const char *, pair), "=", 0);
+		name = ((eq < 0) ? pair : as3_str_substr(AS3_NN(const char *, pair), 0, eq));
+		if (!as3_streq(name, "")) {
+			_t2 = values, _t3 = pkgfn_unescape_call(List_join(AS3_NN(As3List *, as3_str_split(AS3_NN(const char *, name), "+", 0x7fffffff)), " ")), _t4 = ((eq < 0) ? "" : pkgfn_unescape_call(List_join(AS3_NN(As3List *, as3_str_split(AS3_NN(const char *, as3_str_substr(AS3_NN(const char *, pair), (Number)(((int64_t)eq + 1)), 0x7fffffff)), "+", 0x7fffffff)), " "))), dyn_index_set_in(&LoaderInfo_class, _t2, any_str(_t3), any_str(_t4));
+		}
+	}
+	return values;
+	return ANY_NULL;
 }
 
 /* the SWF is loaded: Stage.enterFrame calls it once, when the first frame's scripts have added their listeners */
@@ -91,7 +124,7 @@ void LoaderInfo_fields(LoaderInfo *self)
 	self->height = 0;
 	self->swfVersion = 10;
 	self->actionScriptVersion = 3;
-	AS3_STORE_WB_ANY(self->parameters, any_obj(Dict_new()));
+	AS3_STORE_WB_ANY(self->parameters, LoaderInfo_queryOf(LoaderInfo_gameUrl));
 	self->loader = ANY_NULL;
 	AS3_STORE_FIELD(EventDispatcher *, self, self->sharedEvents, EventDispatcher_new(NULL));
 	AS3_STORE_FIELD(ApplicationDomain *, self, self->applicationDomain, ApplicationDomain_get_currentDomain());

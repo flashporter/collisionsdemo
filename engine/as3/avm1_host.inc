@@ -188,6 +188,17 @@ static Any global_isFinite(Avm1 *vm, Any thisArg, int argc, const Any *args)
 
 /* ---- LoadVars -------------------------------------------------------------------------------- */
 
+/* LocalConnection.domain(): the host of the address the movie came from, "localhost" for a file. ADAPTATION: SWF 6 and
+   earlier get the last two parts of it in Flash; the whole host holds them, which is what a site check looks for */
+static Any local_domain(Avm1 *vm, Any thisArg, int argc, const Any *args)
+{
+	(void)thisArg, (void)argc, (void)args;
+	const char *url = vm->url != NULL ? vm->url : "";
+	const char *at = strstr(url, "://");
+	int32_t n = at == NULL || strncmp(url, "file:", 5) == 0 ? 0 : (int32_t)strcspn(at + 3, "/:?#");
+	return any_str(n == 0 ? "localhost" : as3_str_substr(url, (int32_t)(at + 3 - url), n));
+}
+
 static Any host_nothing(Avm1 *vm, Any thisArg, int argc, const Any *args)
 {
 	(void)vm, (void)thisArg, (void)argc, (void)args;
@@ -479,6 +490,6 @@ static void host_globals(Avm1 *vm)
 	Dict_set(local, any_str("connect"), make_native("connect", host_false));
 	Dict_set(local, any_str("send"), make_native("send", host_false));
 	Dict_set(local, any_str("close"), make_native("close", host_nothing));
-	Dict_set(local, any_str("domain"), make_native("domain", host_nothing));
+	Dict_set(local, any_str("domain"), make_native("domain", local_domain));
 	host_class(vm, "LocalConnection", local);
 }

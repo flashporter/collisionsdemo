@@ -9171,6 +9171,27 @@ static void describe_getters(As3Xml *type, const As3Class *klass, const As3Class
 	}
 }
 
+/* ... and its public methods, once each, those of the classes it extends first (Auditorium's views find their event
+   handlers so: describeType(this)..method) */
+static void describe_methods(As3Xml *type, const As3Class *klass)
+{
+	if (klass == NULL) {
+		return;
+	}
+	describe_methods(type, klass->super);
+	const As3ClassInfo *ci = info_of(klass);
+	for (uint32_t i = 0; ci != NULL && i < ci->methodCount; i++) {
+		const As3MethodInfo *m = &ci->methods[i];
+		if (m->isStatic || m->access != 0 || strncmp(m->name, "get_", 4) == 0 || strncmp(m->name, "set_", 4) == 0 ||
+			has_accessor(klass->super, m->name)) {
+			continue;
+		}
+		As3Xml *x = xml_new("method");
+		xml_add_attr(x, "name", m->name);
+		Xml_appendChild(type, any_obj(x));
+	}
+}
+
 /* describeType(object): its public variables, then its public getters (accessor, access readonly or readwrite), from
    the reflection table. JSON.stringify writes these before the dynamic properties, as Flash does (Ruffle's
    json_stringify_order test: variables, then getters, then dynamic properties; T_JsonClass). A const is listed as a
@@ -9179,6 +9200,7 @@ static void describe_instance(As3Xml *type, const As3Class *klass)
 {
 	describe_variables(type, klass);
 	describe_getters(type, klass, klass);
+	describe_methods(type, klass);
 }
 
 As3Xml *as3_describeType(Any klass)

@@ -47,6 +47,16 @@ struct Avm1Loaded {
 	uint8_t initDone[65536 / 8];
 };
 
+/* the length of an address's folder, its last '/' with it: a '/' in the query is none (?path=/a/b/) */
+static int folder_of(const char *url)
+{
+	int n = (int)strcspn(url, "?#");
+	while (n > 0 && url[n - 1] != '/') {
+		n--;
+	}
+	return n;
+}
+
 /* the SWF whose clips run now (NULL: the game's own) -> the one before, to go back to */
 static Avm1Loaded *movie_enter(Avm1 *vm, Avm1Loaded *to)
 {
@@ -103,9 +113,9 @@ static Avm1Loaded *loaded_new(Avm1 *vm, const Avm1Load *load)
 	Avm1Loaded *l = as3_alloc(sizeof *l);
 	memset(l, 0, sizeof *l);
 	l->load = load;
-	const char *slash = vm->url != NULL ? strrchr(vm->url, '/') : NULL;
-	AS3_STORE_WB(const char *, l->url, slash == NULL || strstr(load->url, "://") != NULL ? load->url
-		: as3_str_add_any(as3_str_substr(vm->url, 0, (int32_t)(slash + 1 - vm->url)), any_str(load->url)));
+	int folder = vm->url != NULL ? folder_of(vm->url) : 0;
+	AS3_STORE_WB(const char *, l->url, folder == 0 || strstr(load->url, "://") != NULL ? load->url
+		: as3_str_add_any(as3_str_substr(vm->url, 0, folder), any_str(load->url)));
 	l->set.movie = load->clips;
 	l->set.movieCount = load->clipCount;
 	l->set.symbols = load->symbols;
@@ -135,10 +145,10 @@ static const char *site_of(const char *url)
 static const char *address_of(const Avm1 *vm, const char *url)
 {
 	const char *own = vm->url != NULL ? site_of(vm->url) : NULL;
-	const char *slash = own != NULL ? strrchr(own, '/') : NULL;
+	int folder = own != NULL ? folder_of(own) : 0;
 	url = site_of(url);
-	if (slash != NULL && strncmp(url, own, (size_t)(slash + 1 - own)) == 0) {
-		url += slash + 1 - own;
+	if (folder > 0 && strncmp(url, own, (size_t)folder) == 0) {
+		url += folder;
 	}
 	while (url[0] == '.' && url[1] == '/') {
 		url += 2;

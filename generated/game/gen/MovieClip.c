@@ -7,6 +7,8 @@ As3List *MovieClip_MOVIE_HEARS;
 As3List *MovieClip__moving;
 As3List *MovieClip__offStage;
 int32_t MovieClip_CATCH_UP = 3;
+int32_t MovieClip__proofs = 0;
+int32_t MovieClip__countedAt = 0;
 int32_t MovieClip_LET_GO_WAIT = 600;
 int32_t MovieClip_LET_GO_ASK = 20;
 int32_t MovieClip_ASK_AGAIN = 300;
@@ -652,11 +654,13 @@ void MovieClip_advanceAll(void)
 	int32_t i = 0;
 	int32_t kept = 0;
 	int32_t there = 0;
-	MovieClip *_t1;
-	As3List *_t2;
-	int32_t _t3;
-	Any _t4;
-	Number _t5;
+	int32_t _t1;
+	MovieClip *_t2;
+	As3List *_t3;
+	int32_t _t4;
+	Any _t5;
+	Number _t6;
+	MovieClip__proofs = (int32_t)(uint32_t)((_t1 = MovieClip__proofs, ((int64_t)_t1 + ((int64_t)(NativeWeak_collections()) - MovieClip__countedAt))));
 	if (MovieClip__askIn > 0) {
 		MovieClip__askIn--;
 	}
@@ -668,10 +672,10 @@ void MovieClip_advanceAll(void)
 			continue;
 		}
 		if (DisplayObject_nativeStage((DisplayObject *)mc) != NULL) {
-			_t1 = mc, AS3_NN(MovieClip *, _t1)->_isOffStage = (AS3_NN(MovieClip *, mc)->_letGo = false);
+			_t2 = mc, AS3_NN(MovieClip *, _t2)->_isOffStage = (AS3_NN(MovieClip *, mc)->_letGo = false);
 			List_push(AS3_NN(As3List *, MovieClip__moving), any_obj(mc));
 		} else {
-			_t2 = MovieClip__offStage, _t3 = kept++, _t4 = List_get(MovieClip__offStage, i), List_set(_t2, _t3, _t4);
+			_t3 = MovieClip__offStage, _t4 = kept++, _t5 = List_get(MovieClip__offStage, i), List_set(_t3, _t4, _t5);
 		}
 	}
 	List_setLength(MovieClip__offStage, AS3_UINT(kept), ANY_UNDEF);
@@ -709,13 +713,14 @@ void MovieClip_advanceAll(void)
 		}
 	}
 	/* what they made is off the stage too: not in the list that holds its clips */
-	for (_t5 = ((int64_t)(List_length(AS3_NN(As3List *, MovieClip__moving))) - 1), i = AS3_INT(_t5), _t5; i >= there; i--) {
+	for (_t6 = ((int64_t)(List_length(AS3_NN(As3List *, MovieClip__moving))) - 1), i = AS3_INT(_t6), _t6; i >= there; i--) {
 		mc = AS3_AS(any_to_inst(List_get(MovieClip__moving, i)), MovieClip);
 		if (DisplayObject_nativeStage((DisplayObject *)mc) == NULL) {
 			MovieClip_leaves((MovieClip *)mc);
 			List_spliceDrop(AS3_NN(As3List *, MovieClip__moving), i, 1, NULL);
 		}
 	}
+	MovieClip__countedAt = NativeWeak_collections();
 }
 
 /* SwfClip: its timeline takes the object away (a call by the code, removeChild, is not this) */
@@ -790,10 +795,12 @@ void MovieClip_lookAtGlobals(void)
 
 void MovieClip_leaves(MovieClip *self)
 {
+	int32_t _t1;
+	int64_t _t2;
 	AS3_SELF(self);
 	self->_isOffStage = true;
 	self->_behind = 0;
-	self->_deadAt = NativeWeak_surelyAt();
+	self->_deadAt = (int32_t)(uint32_t)((_t2 = (_t1 = MovieClip__proofs, ((int64_t)_t1 + (NativeWeak_surelyAt()))), ((int64_t)_t2 - (NativeWeak_collections()))));
 	List_push(AS3_NN(As3List *, MovieClip__offStage), NativeWeak_cell(any_obj(self)));
 }
 
@@ -816,7 +823,7 @@ bool MovieClip_waitsForCollector(MovieClip *self)
 		self->_behind = 0;
 		return true;
 	}
-	if (((by == NULL) || (self->_behind >= MovieClip_LET_GO_WAIT)) || (NativeWeak_collections() >= self->_deadAt)) {
+	if (((by == NULL) || (self->_behind >= MovieClip_LET_GO_WAIT)) || (MovieClip__proofs >= self->_deadAt)) {
 		self->_deadAt = 0;
 		return false;
 	}

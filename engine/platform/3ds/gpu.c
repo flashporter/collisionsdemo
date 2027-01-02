@@ -5118,16 +5118,21 @@ static void s3d_pica_hw_init(void);
 static void s3d_prepare_targets(void);
 static void s3d_replay_frame(void);
 static void s3d_composite_to_scene(int eye);
+static bool s3d_fills_scene(bool exact, int sceneW, int sceneH);
+static bool s3d_can_direct_present(int eye, int sceneW, int sceneH);
+static void s3d_present_direct(int eye, float x, float y, float dstW, float dstH);
 static bool s3dHasFrame;
 static bool s3dLowerDrawn, s3dLowerFromEye;
 static void s3d_composite_to_lower(float z);
 const StereoField *Port_stage3dShape(void); /* flash_port.c (port_hooks.h) */
 static bool s3dComposited[2];
+static bool s3dDirectPresent[2];
 
 static void play(const GpuList *list, int eye)
 {
 	prof_to(PROF_OTHER);
 	profEye = eye;
+	s3dDirectPresent[eye] = false;
 	lazyCount = 0;
 	playAgain = eye != 0;
 	bool preFlushed = true;
@@ -5166,6 +5171,26 @@ static void play(const GpuList *list, int eye)
 	} else {
 		preFlushed = false;
 	}
+	/* Pure Stage3D frames with no 2D top-screen overlays skip both the overwritten stage fill
+	 * and the intermediate scene[eye] copy, letting Gpu3ds_present sample s3dTargetTex directly. */
+	if (!hasSurface && Port_viewCount == 1 && !Port_tall && !Port_windowed && s3d_can_direct_present(eye, Port_sceneW, Port_sceneH)) {
+		const BitmapData *vbuf = Port_views[0].buffer;
+		bool onlyFills = true;
+		for (int i = 0; i < list->count; i++) {
+			const GpuCmd *c = &list->cmds[i];
+			if (c->target == NULL && c->view == vbuf && !c->lowerOnly && c->op != GPUCMD_FILL) {
+				onlyFills = false;
+				break;
+			}
+		}
+		if (onlyFills) {
+			s3dDirectPresent[eye] = true;
+			s3dComposited[eye] = true;
+			memset(lazy, 0, sizeof lazy);
+			lazyCount = 0;
+			return;
+		}
+	}
 	cur = &scene[eye];
 	begin(cur->target);
 	if (scene[eye].fresh) { /* a new picture starts black */
@@ -5196,6 +5221,9 @@ static void play(const GpuList *list, int eye)
 			}
 			if (c->lowerOnly) {
 				continue;
+			}
+			if (vi == 0 && c->op == GPUCMD_FILL && !s3dComposited[eye] && s3d_fills_scene(false, Port_sceneW, Port_sceneH)) {
+				continue; /* Stage3D replaces the entire scene with GPUBLEND_REPLACE */
 			}
 			if (s3dHasFrame && !s3dComposited[eye] && vi == 0 && c->op != GPUCMD_FILL) {
 				s3d_composite_to_scene(eye);
@@ -6188,6 +6216,23 @@ void Gpu3ds_present(C3D_RenderTarget *top, C3D_RenderTarget *topRight, C3D_Rende
 	for (int i = 0; i < eyes; i++) {
 		begin(i == 0 ? top : topRight);
 		int eye = (i == 1 && Port_stereo && scene[1].target != NULL) ? 1 : 0;
+		if (s3dDirectPresent[eye] && s3d_can_direct_present(eye, Port_sceneW, Port_sceneH)) {
+			float sx = 400.0f / w, sy = 240.0f / h;
+			if (!stretch) {
+				if (sx > sy) {
+					sx = sy;
+				}
+				if (sx > 1.0f && sx < 2.0f) {
+					sx = 1.0f;
+				}
+				float dx = middle(400, w * sx), dy = middle(240, h * sx);
+				black_around(dx, dy, w * sx, h * sx, 400);
+				s3d_present_direct(eye, dx, dy, w * sx, h * sx);
+			} else {
+				s3d_present_direct(eye, 0, 0, 400, 240);
+			}
+			continue;
+		}
 		if (scene[eye].fresh) {
 			C2D_DrawRectSolid(0, 0, 0.5f, 400, 240, C2D_Color32(0, 0, 0, 255));
 			continue; /* not drawn yet (play() clears it): the black screen, not what video memory held (code scan KS-64) */
@@ -6223,7 +6268,10 @@ void Gpu3ds_present(C3D_RenderTarget *top, C3D_RenderTarget *topRight, C3D_Rende
 	}
 	begin(bottom);
 	if (mirror) { /* PORT_BOTTOM_MIRROR: the game picture again (once drawn: KS-64) */
-		if (!scene[0].fresh) {
+		if (s3dDirectPresent[0] && s3d_can_direct_present(0, Port_sceneW, Port_sceneH)) {
+			black_around(Port_mirrorX, Port_mirrorY, w * Port_mirrorScale, h * Port_mirrorScale, 320);
+			s3d_present_direct(0, Port_mirrorX, Port_mirrorY, w * Port_mirrorScale, h * Port_mirrorScale);
+		} else if (!scene[0].fresh) {
 			show(0, 0, 0, w, h, Port_mirrorX, Port_mirrorY, Port_mirrorScale, 320);
 		} else {
 			C2D_DrawRectSolid(0, 0, 0.5f, 320, 240, C2D_Color32(0, 0, 0, 255));

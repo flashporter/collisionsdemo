@@ -27,16 +27,16 @@
 #define S3D_MAX_LIGHTS 8
 #define S3D_MAX_CONST 95 /* c95 = (eyeOffset, -zConv, maxA0, 0); c93/c94 only reserved when shader uses trig/flipV */
 #define S3D_MAX_RTT 8
-/* 1: a shadow map is drawn and read by the GPU's own shadow unit (PORT_CFLAGS=-DPORT_S3D_GPU_SHADOW=1): 24 bits of distance and
-   four compared texels, where the way without it has 8 bits, a colour, and two. It wants no depth buffer of its own.
-   Off until a console has shown it: a first try in December 2026 drew no shadow in Azahar (audit/plans/STAGE3D.md). */
+/* 1: a shadow map is drawn and read by the GPU's own shadow unit (PORT_CFLAGS=-DPORT_S3D_GPU_SHADOW=0 to fall back):
+   24 bits of distance and four compared texels (hardware PCF), where mode 0 has 8 bits, a colour, and two.
+   Needs no depth buffer of its own (saves 512 KB VRAM per 512x512 shadow map). */
 #ifndef PORT_S3D_GPU_SHADOW
-#define PORT_S3D_GPU_SHADOW 0
+#define PORT_S3D_GPU_SHADOW 1
 #endif
 static bool s3dGpuShadow = PORT_S3D_GPU_SHADOW;
 /* how much nearer to the light a point is taken before it is compared, or a slope would shade itself with the texel beside it: a
    texel's depth on a slope of 45 degrees, where the map sees as wide as deep. 0.004 of the range with a map of 512x512 */
-#define S3D_SHADOW_BIAS(side) (2.0f / (float)(side))
+#define S3D_SHADOW_BIAS(side) ((side) > 0 ? 2.0f / (float)(side) : 0.0f)
 #define S3D_RTT_SIZE 256
 #define S3D_VPROG_TEX1 1u
 #define S3D_VPROG_FLIPV 2u /* v = 1 - v: the texture was drawn into, so its rows go from the bottom */
@@ -640,7 +640,7 @@ static bool s3d_compile_vsh(const uint8_t *bytes, int len, uint8_t texVary, uint
 	s3dShadowVaryNow = shadowVary;
 	s3dTbnVaryNow[0] = s3dTbnVaryNow[1] = s3dTbnVaryNow[2] = 0xFF;
 	s3dTbn2InR7 = false;
-	bool allowTbnShadow = (flags & S3D_VPROG_SH1PASS) != 0 && !wantBump && shadowVary < 8 && maxTemp < 7;
+	bool allowTbnShadow = (flags & S3D_VPROG_SH1PASS) != 0 && (!wantBump || s3dGpuShadow) && shadowVary < 8 && maxTemp < 7;
 	if (wantTbn && ((shadowVary == 0xFF && maxTemp < 8) || allowTbnShadow)) {
 		uint8_t ta = (uint8_t)((flags >> 33) & 7u);
 		uint8_t tb = (uint8_t)((flags >> 36) & 7u);
@@ -837,7 +837,7 @@ static bool s3d_compile_vsh(const uint8_t *bytes, int len, uint8_t texVary, uint
 	const bool preTanLitAvail = (flags & S3D_VPROG_TANLIT) != 0 && tanPosAttr < 8 && tanNormAttr < 8 && tanTangAttr < 8 &&
 		colVary == 0xFF && (allVaryMask & (1u << texVary)) != 0;
 	const bool preTbnSh1 = preTbnActive && s3dTbn2InR7;
-	const bool preSh1Pass = (flags & S3D_VPROG_SH1PASS) != 0 && shadowVary != 0xFF && !wantBump &&
+	const bool preSh1Pass = (flags & S3D_VPROG_SH1PASS) != 0 && shadowVary != 0xFF && (!wantBump || s3dGpuShadow) &&
 		(!preTbnActive || preTbnSh1) && (flags & S3D_VPROG_SHADOW2) == 0 && !preProjTex && !preNeedTex2 && !preBlur &&
 		(flags & (S3D_VPROG_ZFADE | S3D_VPROG_DEPTHPACK | S3D_VPROG_PROBENRM | S3D_VPROG_REFLECT | S3D_VPROG_COLOR)) == 0 &&
 		(allVaryMask & (1u << texVary)) != 0 && (allVaryMask & (1u << shadowVary)) != 0 &&
@@ -1485,6 +1485,18 @@ static bool s3d_compile_vsh(const uint8_t *bytes, int len, uint8_t texVary, uint
 	 * Plain 2D textures on real PICA200 hardware (and all 3ds-examples) never clock RESULT_TEXCOORD0W. */
 	bool needTc0w = !shadowOut && !sh1Pass && !ambTexOut && !blurOut && !triOut &&
 		(projTex || reflectOut || probeOut || (isCube && hasTex));
+	bool wantZFade = (flags & (S3D_VPROG_ZFADE | S3D_VPROG_DEPTHPACK)) != 0;
+	bool zFade = !sh1Pass && wantZFade && (varyMask & (1u << texVary)) != 0;
+	bool tanLitOut = (flags & S3D_VPROG_TANLIT) != 0 && tanPosAttr < 8 && tanNormAttr < 8 && tanTangAttr < 8 &&
+		!shadowOut && !blurOut && !triOut && !zFade && !probeOut && colVary == 0xFF && hasTex;
+	if (tanLitOut) {
+		attrMask |= (uint8_t)((1u << tanPosAttr) | (1u << tanNormAttr) | (wantBump ? (1u << tanTangAttr) : 0u));
+	}
+	bool bumpOut = wantBump && (tanLitOut || tbnActive) && hasTex && (!sh1Pass || s3dGpuShadow) && !shadowOut && !blurOut && !triOut && !zFade && !probeOut && colVary == 0xFF;
+	bool haveNorm = tanLitOut || tbnActive || (s3dNormVaryNow < 8 && (varyMask & (1u << s3dNormVaryNow)) != 0);
+	bool litEnvOut = (flags & S3D_VPROG_LIGHTENV) != 0 && (flags & S3D_VPROG_SHADOW2) == 0 &&
+		(!reflectOut || bumpOut) && !zFade && (!needTex1 || bumpOut || ambTexOut || probeOut || sh1Pass) && !blurOut && haveNorm;
+	const bool tc2Out = ambTexOut || (sh1Pass && s3dGpuShadow && bumpOut && litEnvOut);
 	/* Output registers must be contiguous from o0: the PICA outmap packs enabled output
 	 * registers in order, so sparse o1/o3/o4/o5 would shift TC1/TC2/TC0W on the separable path. */
 	uint8_t nextReg = 1u;
@@ -1499,26 +1511,15 @@ static bool s3d_compile_vsh(const uint8_t *bytes, int len, uint8_t texVary, uint
 			if (needTex1) {
 				nextReg = 3u; /* o2=TC1 */
 			}
-			if (ambTexOut || needTc0w) {
+			if (tc2Out || needTc0w) {
 				tc0wReg = nextReg++;
 			}
 		}
 	}
-	bool wantZFade = (flags & (S3D_VPROG_ZFADE | S3D_VPROG_DEPTHPACK)) != 0;
-	bool zFade = !sh1Pass && wantZFade && (varyMask & (1u << texVary)) != 0;
 	uint8_t zColorReg = shadowOut ? 3u : nextReg;
 	if (!shadowOut && (sh1Pass || zFade || colVary != 0xFF)) {
 		nextReg++;
 	}
-	bool tanLitOut = (flags & S3D_VPROG_TANLIT) != 0 && tanPosAttr < 8 && tanNormAttr < 8 && tanTangAttr < 8 &&
-		!shadowOut && !blurOut && !triOut && !zFade && !probeOut && colVary == 0xFF && hasTex;
-	if (tanLitOut) {
-		attrMask |= (uint8_t)((1u << tanPosAttr) | (1u << tanNormAttr) | (wantBump ? (1u << tanTangAttr) : 0u));
-	}
-	bool bumpOut = wantBump && (tanLitOut || tbnActive) && hasTex && !sh1Pass && !shadowOut && !blurOut && !triOut && !zFade && !probeOut && colVary == 0xFF;
-	bool haveNorm = tanLitOut || tbnActive || (s3dNormVaryNow < 8 && (varyMask & (1u << s3dNormVaryNow)) != 0);
-	bool litEnvOut = (flags & S3D_VPROG_LIGHTENV) != 0 && (flags & S3D_VPROG_SHADOW2) == 0 &&
-		(!reflectOut || bumpOut) && !zFade && (!needTex1 || bumpOut || ambTexOut || probeOut || sh1Pass) && !blurOut && haveNorm;
 	uint8_t litEnvLqReg = 0, litEnvViewReg = 0;
 	if (litEnvOut) {
 		litEnvLqReg = nextReg;
@@ -1533,9 +1534,10 @@ static bool s3d_compile_vsh(const uint8_t *bytes, int len, uint8_t texVary, uint
 		tanLitOut = false;
 	}
 	if (sh1Pass) {
-		/* Unified 1-pass non-bump lit + Unit 1 shadow map:
-		 * o1 = TC0 (albedo UV), o2 = TC1 (shadow map UV), [o3 = TC2 (specMap UV)], o<zColorReg> = COLOR (shadow Z).
-		 * With the GPU's shadow unit, which is texture unit 0, the first two change places and the Z is TC0W. */
+		/* Unified 1-pass lit + shadow map:
+		 * Mode 0: o1 = TC0 (albedo UV), o2 = TC1 (shadow map UV), [o3 = TC2 (specMap UV)], o<zColorReg> = COLOR (shadow Z).
+		 * Hardware shadow (s3dGpuShadow): o1 = TC0 (shadow map UV), o2 = TC1 (albedo UV),
+		 * [o3 = TC2 (normal map UV for 1-pass bump shadow or specMap UV)], o<zColorReg> = TC0W (shadow Z). */
 		const uint8_t albedoOut = PICA_DST_OUTPUT(s3dGpuShadow ? 2 : 1), mapOut = PICA_DST_OUTPUT(s3dGpuShadow ? 1 : 2);
 		if (!s3d_emit_mov(pp, albedoOut, 0xF, PICA_SRC_TEMP(15), PICA_SWIZZLE(0, 1, 2, 3), false)) {
 			return false;
@@ -1572,8 +1574,17 @@ static bool s3d_compile_vsh(const uint8_t *bytes, int len, uint8_t texVary, uint
 				return false;
 			}
 		}
-		if (ambTexOut && !s3d_emit_mov(pp, PICA_DST_OUTPUT(tc0wReg), 0xF, PICA_SRC_TEMP(15), PICA_SWIZZLE(0, 1, 2, 3), false)) {
-			return false;
+		if (tc2Out) {
+			if ((flags & S3D_VPROG_UVOFF) != 0) {
+				if (!s3d_emit_mov(pp, PICA_DST_TEMP(12), 0xF, PICA_SRC_TEMP(15), PICA_SWIZZLE(0, 1, 2, 3), false) ||
+					!s3d_emit_bin(pp, AGAL_ADD, PICA_DST_TEMP(12), 0xC, PICA_SRC_TEMP(15), PICA_SWIZZLE(0, 1, 2, 3), false,
+						PICA_SRC_CONSTANT(92), PICA_SWIZZLE(0, 1, 2, 3), false) ||
+					!s3d_emit_mov(pp, PICA_DST_OUTPUT(tc0wReg), 0xF, PICA_SRC_TEMP(12), PICA_SWIZZLE(0, 1, 2, 3), false)) {
+					return false;
+				}
+			} else if (!s3d_emit_mov(pp, PICA_DST_OUTPUT(tc0wReg), 0xF, PICA_SRC_TEMP(15), PICA_SWIZZLE(0, 1, 2, 3), false)) {
+				return false;
+			}
 		}
 		if (s3dGpuShadow ? !s3d_emit_light_z(pp, zColorReg) : !s3d_emit_mov(pp, PICA_DST_OUTPUT(zColorReg), 0xF, PICA_SRC_TEMP(10), PICA_SWIZZLE(2, 2, 2, 2), false)) {
 			return false;
@@ -1872,12 +1883,13 @@ static bool s3d_compile_vsh(const uint8_t *bytes, int len, uint8_t texVary, uint
 					return false;
 				}
 			} else {
+				uint8_t tbn2Reg = s3dTbn2InR7 ? PICA_SRC_TEMP(7) : PICA_SRC_TEMP(10);
 				if (!s3d_emit_mov(pp, PICA_DST_TEMP(2), 0x8, PICA_SRC_TEMP(8), PICA_SWIZZLE(2, 2, 2, 2), false) ||
 					!s3d_emit_mov(pp, PICA_DST_TEMP(2), 0x4, PICA_SRC_TEMP(9), PICA_SWIZZLE(2, 2, 2, 2), false) ||
-					!s3d_emit_mov(pp, PICA_DST_TEMP(2), 0x2, PICA_SRC_TEMP(10), PICA_SWIZZLE(2, 2, 2, 2), false) ||
+					!s3d_emit_mov(pp, PICA_DST_TEMP(2), 0x2, tbn2Reg, PICA_SWIZZLE(2, 2, 2, 2), false) ||
 					!s3d_emit_mov(pp, PICA_DST_TEMP(0), 0x8, PICA_SRC_TEMP(8), PICA_SWIZZLE(0, 0, 0, 0), false) ||
 					!s3d_emit_mov(pp, PICA_DST_TEMP(0), 0x4, PICA_SRC_TEMP(9), PICA_SWIZZLE(0, 0, 0, 0), false) ||
-					!s3d_emit_mov(pp, PICA_DST_TEMP(0), 0x2, PICA_SRC_TEMP(10), PICA_SWIZZLE(0, 0, 0, 0), false)) {
+					!s3d_emit_mov(pp, PICA_DST_TEMP(0), 0x2, tbn2Reg, PICA_SWIZZLE(0, 0, 0, 0), false)) {
 					return false;
 				}
 			}
@@ -2089,7 +2101,7 @@ static bool s3d_compile_vsh(const uint8_t *bytes, int len, uint8_t texVary, uint
 	sh.outputs[sh.outputCount].mask = 0xF;
 	sh.outputCount++;
 
-	int texOuts = 1 + ((blurOut || triOut) ? 2 : (needTex1 ? 1 : 0)) + ((ambTexOut || needTc0w) ? 1 : 0);
+	int texOuts = 1 + ((blurOut || triOut) ? 2 : (needTex1 ? 1 : 0)) + ((tc2Out || needTc0w) ? 1 : 0);
 	if (shadowOut && sh.outputCount + 3 <= PICA_MAX_OUTPUTS) {
 		sh.outputs[sh.outputCount].type = RESULT_TEXCOORD0;
 		sh.outputs[sh.outputCount].reg = 1;
@@ -2123,8 +2135,8 @@ static bool s3d_compile_vsh(const uint8_t *bytes, int len, uint8_t texVary, uint
 			sh.outputs[sh.outputCount].mask = 0xF;
 			sh.outputCount++;
 		}
-		if (ambTexOut || needTc0w) {
-			sh.outputs[sh.outputCount].type = ambTexOut ? RESULT_TEXCOORD2 : RESULT_TEXCOORD0W;
+		if (tc2Out || needTc0w) {
+			sh.outputs[sh.outputCount].type = tc2Out ? RESULT_TEXCOORD2 : RESULT_TEXCOORD0W;
 			sh.outputs[sh.outputCount].reg = tc0wReg;
 			sh.outputs[sh.outputCount].mask = 0xF;
 			sh.outputCount++;
@@ -6183,6 +6195,7 @@ typedef struct {
 	uint32_t hashGen;     /* Stage3D_bufferGen when hash/contentHash were computed */
 	bool dynamic;         /* made with Context3DBufferUsage.DYNAMIC_DRAW: the game will fill it again and again */
 	bool inVram;          /* static VBO/IBO promoted to VRAM via DMA (CitroGX VideoMemory policy) */
+	bool cloudLod;        /* static opaque disconnected micro-triangle cloud with progressive uniform-strided IBO */
 	void *data;
 	void *alt; /* double-buffer for in-place dynamic VBO updates */
 	size_t bytes;
@@ -6997,6 +7010,39 @@ static bool s3d_vbo_bounds(S3DBuf *b, const void *vboPtr, uint8_t off, uint8_t s
 	return true;
 }
 
+/* Build a spatially-ordered half-density LOD index buffer (every 2nd 6-index pair) for static opaque
+ * disconnected micro-triangle clouds (e.g. 20k-triangle Foliage where >=90% of indices reference unique
+ * vertices), preserving original spatial locality so stage3d_runs per-run frustum culling still applies. */
+static uint16_t *s3d_build_cloud_lod(const uint16_t *idx, int count)
+{
+	if (idx == NULL || count < 18000 || (count % 12) != 0) {
+		return NULL;
+	}
+	uint32_t maxV = 0;
+	for (int i = 0; i < count; i++) {
+		if (idx[i] > maxV) {
+			maxV = idx[i];
+		}
+	}
+	if (maxV + 1u < (uint32_t)(count * 9 / 10)) {
+		return NULL;
+	}
+	int halfCount = count >> 1;
+	size_t halfBytes = (size_t)halfCount * sizeof(uint16_t);
+	uint16_t *lod = (uint16_t *)s3d_linear_alloc_buf(halfBytes);
+	if (lod == NULL) {
+		return NULL;
+	}
+	int pairs = count / 6;
+	int dst = 0;
+	for (int p = 0; p < pairs; p += 2) {
+		memcpy(&lod[dst], &idx[p * 6], 6u * sizeof(uint16_t));
+		dst += 6;
+	}
+	s3d_flush_buffer(lod, halfBytes);
+	return lod;
+}
+
 static bool s3dNextIboOpaque;
 
 static uint16_t *s3d_get_ibo(void *p, int firstIndex, int count)
@@ -7074,8 +7120,12 @@ static uint16_t *s3d_get_ibo(void *p, int firstIndex, int count)
 		}
 	}
 	bool dynamic = Stage3D_bufferDynamic[mapAt] != 0;
+	uint16_t *lodAlt = NULL;
 	if (opaque && !dynamic) {
-		s3d_optimize_ibo_vcache(mem, count);
+		lodAlt = s3d_build_cloud_lod(mem, count);
+		if (lodAlt == NULL) {
+			s3d_optimize_ibo_vcache(mem, count);
+		}
 	}
 	void *vramMem = s3d_try_vram_buf(mem, bytes, dynamic);
 	if (vramMem != NULL) {
@@ -7088,6 +7138,7 @@ static uint16_t *s3d_get_ibo(void *p, int firstIndex, int count)
 	b->isIndex = true;
 	b->dynamic = dynamic;
 	b->inVram = (vramMem != NULL);
+	b->cloudLod = (lodAlt != NULL);
 	b->key = key;
 	b->len = (uint32_t)count;
 	b->hash = h;
@@ -7095,6 +7146,7 @@ static uint16_t *s3d_get_ibo(void *p, int firstIndex, int count)
 	b->stamp = ++s3dBufStamp;
 	b->contentHash = ch;
 	b->data = mem;
+	b->alt = lodAlt;
 	b->bytes = bytes;
 	b->lastFrame = renderFrame;
 	s3dBufMap[mapAt] = (uint16_t)(slot + 1);
@@ -9723,11 +9775,12 @@ static bool s3d_hw_draw(BitmapData *target, BitmapData *depthTarget, BitmapData 
 			}
 		}
 	}
-	bool wantSh1Pass = rtIdx < 0 && blendDestination == 0 && depthMask && litEnvOk && !prePlan.terrainSplat && !wantBump &&
+	bool wantSh1Pass = rtIdx < 0 && blendDestination == 0 && depthMask && litEnvOk && !prePlan.terrainSplat &&
+		(!wantBump || (s3dGpuShadow && !wantSpecTex)) &&
 		!wantProbe && !wantAmbTex && !wantEnvReflectBump && prePlan.hasTex && prePlan.litShadowMap &&
-		prePlan.shadowVary > 0 && shadowRttPre >= 0 && !prePlan.litFresnelDiffuse && count > 2 &&
+		prePlan.shadowVary > 0 && shadowRttPre >= 0 && !prePlan.litFresnelDiffuse && (s3dGpuShadow || count > 2) &&
 		!(s3dGpuShadow && s3dRtts[shadowRttPre].allocFailed) &&
-		(!prePlan.litTangentLights || canTanFast);
+		(!prePlan.litTangentLights || wantBump || canTanFast);
 	uint64_t sh1Flags = 0ULL;
 	if (wantSh1Pass) {
 		sh1Flags = S3D_VPROG_SH1PASS | S3D_VPROG_SHADOW | ((uint64_t)(prePlan.shadowVary - 1) << 12);
@@ -9987,6 +10040,38 @@ static bool s3d_hw_draw(BitmapData *target, BitmapData *depthTarget, BitmapData 
 				}
 				c->sortBucket = (uint8_t)bk;
 			}
+#ifndef PORT_S3D_NO_CULL_RUNS
+			/* Distant high-poly bump-map LOD: when a mesh's triangles are sub-pixel (>0.85 tris/bbox-px
+			 * and covering <30% of screen), drop the 71-instruction Shepperd bump quaternion to fast
+			 * vertex-normal LightEnv (~30-38 insns/v) while keeping all lights, specularMap, and fog. */
+			if (wantBump && c->vprog != NULL && c->vprog->hasBump && !prePlan.litShadowMap &&
+				!wantEnvReflectBump && count >= 1000 && c->vprog->posMatrices > 0) {
+				float m44[4][4], pl[5][4], sl[5][4];
+				float box[6] = {
+					cx, cy, cz,
+					0.5f * (bMax[0] - bMin[0]),
+					0.5f * (bMax[1] - bMin[1]),
+					0.5f * (bMax[2] - bMin[2])
+				};
+				if (s3d_runs_planes(c, m44, pl, sl)) {
+					float area = s3d_box_screen_area(m44, box);
+					if (area > 0.0f && area < 28000.0f && (float)count > area * 0.85f) {
+						uint64_t nbFlags = vpFlags & ~(S3D_VPROG_BUMP | S3D_VPROG_UVOFF);
+						if (!wantSpecTex && !wantAmbTex && !wantProbe && !prePlan.hasTex2) {
+							nbFlags &= ~(uint64_t)S3D_VPROG_TEX1;
+						}
+						S3DVProg *vpNb = s3d_get_vprog_h(vertexProgram, vpHash, prePlan.texVary, nbFlags);
+						if (vpNb != NULL && vpNb->hasLitEnv) {
+							c->vprog = vpNb;
+							if ((int)vpNb->maxConst > c->vconstCount) {
+								s3d_copy_vconst_range(c, vertexConstants, c->vconstCount, (int)vpNb->maxConst);
+							}
+							wantBump = false;
+						}
+					}
+				}
+			}
+#endif
 		}
 	}
 
@@ -10178,7 +10263,8 @@ static bool s3d_hw_draw(BitmapData *target, BitmapData *depthTarget, BitmapData 
 			}
 		}
 		s3d_fill_lit_consts(c, fragmentConstants);
-		if (wantSh1Pass && c->vprog != NULL && c->vprog->hasSh1Pass && c->litEnv && !c->litBump && c->shadowRtt >= 0) {
+		if (wantSh1Pass && c->vprog != NULL && c->vprog->hasSh1Pass && c->litEnv &&
+			(!wantBump || (s3dGpuShadow && c->specTex == NULL && c->litBump && c->vprog->hasBump)) && c->shadowRtt >= 0) {
 			c->sh1Pass = true;
 			c->vprogShadow2 = NULL;
 		} else if (wantSh1Pass && c->vprog != NULL && c->vprog->hasSh1Pass) {
@@ -11279,6 +11365,7 @@ static bool s3dLitEnvInit;
 static bool s3dLitStateValid;
 static bool s3dLitStateOn;
 static bool s3dLitStateBump;
+static int s3dLitStateBumpUnit = -1;
 static bool s3dLitStateFresnel;
 static int s3dLitStateLights;
 static int s3dLitStateBucket;
@@ -11319,6 +11406,7 @@ static void s3d_lit_env_reset(void)
 {
 	s3dLitStateValid = false;
 	s3dLitStateOn = false;
+	s3dLitStateBumpUnit = -1;
 }
 
 static void s3d_lit_env_unbind(void)
@@ -11374,6 +11462,9 @@ static void s3d_lit_env_apply(const S3DCmd *c)
 	}
 	int bucket = (int)s3d_gloss_bucket(c->litEnvGloss);
 	bool wantBump = c->litBump && c->normalTex != NULL;
+	bool useSh1Bump = wantBump && c->sh1Pass && s3dGpuShadow && c->shadowRtt >= 0 &&
+		c->shadowRtt < S3D_MAX_RTT && s3dRtts[c->shadowRtt].shadow && s3dRtts[c->shadowRtt].rt != NULL;
+	int bumpUnit = wantBump ? (useSh1Bump ? 2 : 1) : 0;
 	bool wantFresnel = c->fplan.litFresnelDiffuse;
 	int nl = (int)c->litEnvLights;
 	if (nl < 1) {
@@ -11383,7 +11474,7 @@ static void s3d_lit_env_apply(const S3DCmd *c)
 		nl = S3D_MAX_LIGHTS;
 	}
 	bool fullInit = !s3dLitStateValid || !s3dLitStateOn;
-	if (!fullInit && s3dLitStateBump == wantBump &&
+	if (!fullInit && s3dLitStateBump == wantBump && s3dLitStateBumpUnit == bumpUnit &&
 		s3dLitStateFresnel == wantFresnel &&
 		s3dLitStateLights == nl && s3dLitStateBucket == bucket) {
 		bool same = true;
@@ -11411,10 +11502,10 @@ static void s3d_lit_env_apply(const S3DCmd *c)
 		C3D_LightEnvLut(&s3dLitEnv, GPU_LUT_D0, GPU_LUTINPUT_NH, false, &s3dLitSpecLuts[bucket]);
 		s3dLitSpecBucket = bucket;
 	}
-	if (fullInit || wantBump != s3dLitStateBump) {
+	if (fullInit || wantBump != s3dLitStateBump || bumpUnit != s3dLitStateBumpUnit) {
 		if (wantBump) {
 			C3D_LightEnvBumpMode(&s3dLitEnv, GPU_BUMP_AS_BUMP);
-			C3D_LightEnvBumpSel(&s3dLitEnv, 1);
+			C3D_LightEnvBumpSel(&s3dLitEnv, bumpUnit);
 			C3D_LightEnvBumpNormalZ(&s3dLitEnv, true);
 		} else {
 			C3D_LightEnvBumpMode(&s3dLitEnv, GPU_BUMP_NOT_USED);
@@ -11511,6 +11602,7 @@ static void s3d_lit_env_apply(const S3DCmd *c)
 	s3dLitStateValid = true;
 	s3dLitStateOn = true;
 	s3dLitStateBump = wantBump;
+	s3dLitStateBumpUnit = bumpUnit;
 	s3dLitStateFresnel = wantFresnel;
 	s3dLitStateLights = nl;
 	s3dLitStateBucket = bucket;
@@ -12407,6 +12499,7 @@ static void s3d_replay_target(C3D_FrameBuf *fb, int vpW, int vpH, int8_t matchRt
 	uint32_t lastTevEnv0Col = 0;
 	uint32_t lastTevEnv1Col = 0;
 	bool c92IsDepth = false;
+	bool gpuTexUnbound = false;
 	static AS3_PLAIN uint16_t s3dOrder[4096];
 	static AS3_PLAIN uint16_t s3dAddBuf[1024];
 	int orderN = 0, addN = 0;
@@ -12507,6 +12600,7 @@ static void s3d_replay_target(C3D_FrameBuf *fb, int vpW, int vpH, int8_t matchRt
 			boundTex0Samp = boundTex1Samp = boundTex2Samp = 0xFFFFFFFFu;
 			lastTevMode = 0;
 			c92IsDepth = false;
+			gpuTexUnbound = false;
 			memset(s3dLastVValid, 0, sizeof s3dLastVValid);
 		}
 		if (c->isClear) {
@@ -12738,7 +12832,17 @@ static void s3d_replay_target(C3D_FrameBuf *fb, int vpW, int vpH, int8_t matchRt
 
 		if (gpuMap) {
 			/* The shadow unit keeps the nearest depth of the position, whatever the program makes of it, where the combiners'
-			   green is 0. Its map is this target, and nothing else of the pixel is used. */
+			   green is 0. Its map is this target, and nothing else of the pixel is used. Unbind texture units 0..2 first:
+			   citro2d leaves unit 0 bound to a 2D texture across frames, which wastes PICA fetches on depth-only casters
+			   and triggers Azahar <=2126.2 OpenGL UnbindSpecial() clearing image_shadow_buffer (upstream #3021). */
+			if (!gpuTexUnbound || boundTex0 != NULL || boundTex1 != NULL || boundTex2 != NULL) {
+				s3d_tex_bind(0, NULL);
+				s3d_tex_bind(1, NULL);
+				s3d_tex_bind(2, NULL);
+				boundTex0 = boundTex1 = boundTex2 = NULL;
+				boundTex0Samp = boundTex1Samp = boundTex2Samp = 0xFFFFFFFFu;
+				gpuTexUnbound = true;
+			}
 			for (int st = 0; st < 6; st++) {
 				C3D_TexEnvInit(C3D_GetTexEnv(st));
 			}
@@ -12874,21 +12978,37 @@ static void s3d_replay_target(C3D_FrameBuf *fb, int vpW, int vpH, int8_t matchRt
 				boundTex1 = NULL;
 				boundTex1Samp = 0xFFFFFFFFu;
 			}
-			C3D_Tex *wantT2 = (c->fplan.litApprox && c->fplan.litAdd && c->specTex != NULL) ? c->specTex : NULL;
+			bool bumpOnT2 = unitSh1 && c->litBump && c->normalTex != NULL;
+			C3D_Tex *wantT2 = bumpOnT2 ? c->normalTex :
+				(c->fplan.litApprox && c->fplan.litAdd && c->specTex != NULL) ? c->specTex : NULL;
+			bool hasSpecT2 = !bumpOnT2 && wantT2 != NULL;
 			if (wantT2 != NULL) {
-				uint32_t samp2Key = (lin ? 0x10u : 0u) | wrapMode;
-				static bool specTexNoted;
-				if (!specTexNoted) {
-					specTexNoted = true;
-					pica_note("Stage3D PICA: hardware specularMap active on Unit 2 (TEX2 * FRAGMENT_SECONDARY_COLOR)");
+				bool t2lin = bumpOnT2 ? (((c->fplan.litNormalSampFlags >> 28) & 0xFu) != 0) : lin;
+				uint32_t t2wm = bumpOnT2 ? ((c->fplan.litNormalSampFlags >> 20) & 3u) : wrapMode;
+				uint32_t samp2Key = (t2lin ? 0x10u : 0u) | t2wm | (bumpOnT2 ? 0x100u : 0u);
+				if (bumpOnT2) {
+					static bool bumpSh1Noted;
+					if (!bumpSh1Noted) {
+						bumpSh1Noted = true;
+						pica_note("Stage3D PICA: unified 1-pass bump-mapped hardware shadow active (Unit 0 shadow + Unit 1 albedo + Unit 2 normal)");
+					}
+				} else {
+					static bool specTexNoted;
+					if (!specTexNoted) {
+						specTexNoted = true;
+						pica_note("Stage3D PICA: hardware specularMap active on Unit 2 (TEX2 * FRAGMENT_SECONDARY_COLOR)");
+					}
 				}
 				if (wantT2 != boundTex2 || samp2Key != boundTex2Samp) {
-					C3D_TexSetFilter(wantT2, lin ? GPU_LINEAR : GPU_NEAREST, lin ? GPU_LINEAR : GPU_NEAREST);
-					C3D_TexSetWrap(wantT2, s3d_wrap_u(wrapMode) ? GPU_REPEAT : GPU_CLAMP_TO_EDGE,
-						s3d_wrap_v(wrapMode) ? GPU_REPEAT : GPU_CLAMP_TO_EDGE);
+					C3D_TexSetFilter(wantT2, t2lin ? GPU_LINEAR : GPU_NEAREST, t2lin ? GPU_LINEAR : GPU_NEAREST);
+					C3D_TexSetWrap(wantT2, s3d_wrap_u(t2wm) ? GPU_REPEAT : GPU_CLAMP_TO_EDGE,
+						s3d_wrap_v(t2wm) ? GPU_REPEAT : GPU_CLAMP_TO_EDGE);
 					C3D_TexBind(2, wantT2);
 					boundTex2 = wantT2;
 					boundTex2Samp = samp2Key;
+				}
+				if (bumpOnT2 && c->hasNormalUvOff && c->vprog != NULL && c->vprog->maxConst <= 92) {
+					s3d_set_c92(c->normalUvOff[0], c->normalUvOff[1], 0.0f);
 				}
 			} else if (boundTex2 != NULL) {
 				s3d_tex_bind(2, NULL);
@@ -12898,7 +13018,7 @@ static void s3d_replay_target(C3D_FrameBuf *fb, int vpW, int vpH, int8_t matchRt
 			uint32_t tevMode = 1u |
 				((c->litDiffScale > 1u ? 1u : 0u) << 1) |
 				((c->fplan.litApprox && c->fplan.litAdd) ? (1u << 2) : 0u) |
-				(wantT2 != NULL ? (1u << 3) : 0u) |
+				(hasSpecT2 ? (1u << 3) : 0u) |
 				((c->litSpecScale >= 4u ? 2u : c->litSpecScale > 1u ? 1u : 0u) << 4) |
 				(useSh1 ? (1u << 6) : 0u);
 			uint32_t env0Col = s3d_pack_rgba(c->fconst0);
@@ -12957,7 +13077,7 @@ static void s3d_replay_target(C3D_FrameBuf *fb, int vpW, int vpH, int8_t matchRt
 					C3D_TexEnvSrc(s3, C3D_Alpha, GPU_PREVIOUS, 0, 0);
 					C3D_TexEnvFunc(s3, C3D_Alpha, GPU_REPLACE);
 					if (c->fplan.litApprox && c->fplan.litAdd) {
-						if (wantT2 != NULL) {
+						if (hasSpecT2) {
 							C3D_TexEnvBufUpdate(C3D_RGB, GPU_TEV_BUFFER_WRITE_CONFIG(0, 0, 0, 1));
 							C3D_TexEnv *s4 = C3D_GetTexEnv(4);
 							C3D_TexEnvSrc(s4, C3D_RGB, GPU_FRAGMENT_SECONDARY_COLOR, GPU_TEXTURE2, 0);
@@ -13010,7 +13130,7 @@ static void s3d_replay_target(C3D_FrameBuf *fb, int vpW, int vpH, int8_t matchRt
 					C3D_TexEnvSrc(envL, C3D_Alpha, GPU_TEXTURE0, 0, 0);
 					C3D_TexEnvFunc(envL, C3D_Alpha, GPU_REPLACE);
 					if (c->fplan.litApprox && c->fplan.litAdd) {
-						if (wantT2 != NULL) {
+						if (hasSpecT2) {
 							C3D_TexEnvBufUpdate(C3D_RGB, 1u << 1);
 							C3D_TexEnv *envSp = C3D_GetTexEnv(2);
 							C3D_TexEnvSrc(envSp, C3D_RGB, GPU_FRAGMENT_SECONDARY_COLOR, GPU_TEXTURE2, 0);
@@ -13055,7 +13175,7 @@ static void s3d_replay_target(C3D_FrameBuf *fb, int vpW, int vpH, int8_t matchRt
 				lastTevEnv0Col = env0Col;
 			}
 			s3d_emit_draw(attrC);
-			if (!useSh1 && wantT1 != NULL && c->hasNormalUvOff && c->vprog != NULL && c->vprog->maxConst <= 92) {
+			if (((!useSh1 && wantT1 != NULL) || bumpOnT2) && c->hasNormalUvOff && c->vprog != NULL && c->vprog->maxConst <= 92) {
 				s3d_set_c92(0.001953125f, 0.001953125f, 0.0f);
 			}
 			if (!useSh1 && c->fplan.litShadowMap && c->shadowRtt >= 0 && c->vprogShadow2 != NULL) {
@@ -14890,6 +15010,68 @@ static void s3d_composite_to_lower(float z)
 	C3D_TexBind(0, tex);
 	C2D_DrawImageAt(img, (s3dPresentX - Port_lowerStageX) * z, (s3dPresentY - Port_lowerStageY) * z, 0.5f, NULL,
 		(float)s3dBackW * z / (float)s3dVpW, (float)s3dBackH * z / (float)s3dVpH);
+	C2D_Flush();
+	run.on = false;
+	boundTex = tex;
+	blend(GPUBLEND_NORMAL);
+}
+
+static bool s3d_fills_scene(bool exact, int sceneW, int sceneH)
+{
+	if (!s3dHasFrame || !s3dPresentVisible || s3dTarget[0] == NULL || s3dVpW <= 0 || s3dVpH <= 0 ||
+		sceneW <= 0 || sceneH <= 0) {
+		return false;
+	}
+	int backW = s3dPresentW > 0 ? s3dPresentW : s3dBackW;
+	int backH = s3dPresentH > 0 ? s3dPresentH : s3dBackH;
+	if (backW <= 0 || backH <= 0) {
+		backW = s3dVpW;
+		backH = s3dVpH;
+	}
+	float sc = Port_sceneScale > 0.0f ? Port_sceneScale : 1.0f;
+	float px = (s3dPresentX - Port_sceneOffX) * sc;
+	float py = (s3dPresentY - Port_sceneOffY) * sc;
+	float pw = (float)backW * sc;
+	float ph = (float)backH * sc;
+	if (exact) {
+		return fabsf(px) <= 0.5f && fabsf(py) <= 0.5f &&
+			fabsf(pw - (float)sceneW) <= 0.5f && fabsf(ph - (float)sceneH) <= 0.5f;
+	}
+	return px <= 0.5f && py <= 0.5f &&
+		px + pw >= (float)sceneW - 0.5f && py + ph >= (float)sceneH - 0.5f;
+}
+
+static bool s3d_can_direct_present(int eye, int sceneW, int sceneH)
+{
+	int e = (eye == 1) ? 1 : 0;
+	int src = (e == 1 && s3dTarget[1] != NULL && s3dRightDrawn) ? 1 : 0;
+	if (!s3d_fills_scene(true, sceneW, sceneH) || s3dTarget[src] == NULL) {
+		return false;
+	}
+	if (e == 1 && src == 0 && Port_stage3dShape() != NULL && Stereo_maxShift > 0) {
+		return false;
+	}
+	return true;
+}
+
+static void s3d_present_direct(int eye, float x, float y, float dstW, float dstH)
+{
+	int e = (eye == 1) ? 1 : 0;
+	int src = (e == 1 && s3dTarget[1] != NULL && s3dRightDrawn) ? 1 : 0;
+	C3D_Tex *tex = &s3dTargetTex[src];
+	bool smooth = fabsf(dstW - (float)s3dVpW) >= 0.5f || fabsf(dstH - (float)s3dVpH) >= 0.5f;
+	C3D_TexSetFilter(tex, smooth ? GPU_LINEAR : GPU_NEAREST, smooth ? GPU_LINEAR : GPU_NEAREST);
+	Tex3DS_SubTexture sub;
+	sub.width = (u16)s3dVpW;
+	sub.height = (u16)s3dVpH;
+	sub.left = 0.0f;
+	sub.top = (float)s3dVpH / (float)tex->height;
+	sub.right = (float)s3dVpW / (float)tex->width;
+	sub.bottom = 0.0f;
+	C2D_Image img = {tex, &sub};
+	blend(GPUBLEND_REPLACE);
+	C3D_TexBind(0, tex);
+	C2D_DrawImageAt(img, x, y, 0.5f, NULL, dstW / (float)s3dVpW, dstH / (float)s3dVpH);
 	C2D_Flush();
 	run.on = false;
 	boundTex = tex;

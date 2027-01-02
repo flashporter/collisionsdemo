@@ -1,8 +1,8 @@
 as2c report
-classes written: 211
+classes written: 217
 parse errors: 0
 
-classes not linked (nothing the document classes reach names them; the Flash compiler leaves them out): 237
+classes not linked (nothing the document classes reach names them; the Flash compiler leaves them out): 231
   AVM1Movie
   Accessibility
   AccessibilityProperties
@@ -72,7 +72,6 @@ classes not linked (nothing the document classes reach names them; the Flash com
   GestureEvent
   GraphicElement
   GroupElement
-  HTTPStatusEvent
   IExternalizable
   ISearchableText
   ISimpleTextSelection
@@ -176,12 +175,9 @@ classes not linked (nothing the document classes reach names them; the Flash com
   TransformGestureEvent
   TriangleCulling
   TypographicCase
-  URLLoader
-  URLLoaderDataFormat
   URLRequestHeader
   URLRequestMethod
   URLStream
-  URLVariables
   Utils3D
   VerifyError
   VideoEvent
@@ -194,8 +190,6 @@ classes not linked (nothing the document classes reach names them; the Flash com
   pkgfn_clearInterval
   pkgfn_clearSamples
   pkgfn_clearTimeout
-  pkgfn_decodeURIComponent
-  pkgfn_encodeURIComponent
   pkgfn_enterDebugger
   pkgfn_escapeMultiByte
   pkgfn_fscommand
