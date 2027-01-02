@@ -63,6 +63,7 @@ static const As3GcRef CollisionDemo_gcRefs[] = {
 	{(uint16_t)offsetof(CollisionDemo, _filterLocBd), 0},
 	{(uint16_t)offsetof(CollisionDemo, _cacheBd), 0},
 	{(uint16_t)offsetof(CollisionDemo, _ct), 0},
+	{(uint16_t)offsetof(CollisionDemo, nativeProjection), 1},
 	{(uint16_t)offsetof(CollisionDemo, _hitBox), 0},
 	{(uint16_t)offsetof(CollisionDemo, holder), 0},
 	{(uint16_t)offsetof(CollisionDemo, focusRect), 1},
@@ -91,7 +92,7 @@ const As3Class CollisionDemo_class = {
 	"CollisionDemo", &FlxGame_class, (void *(*)(void))CollisionDemo_new,
 	.gvt = &CollisionDemo_gvt,
 	.gcRefs = CollisionDemo_gcRefs,
-	.gcRefCount = 42,
+	.gcRefCount = 43,
 };
 
 CollisionDemo *CollisionDemo_new(void)
